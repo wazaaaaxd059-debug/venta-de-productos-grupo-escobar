@@ -1,0 +1,6 @@
+{
+  "name": "Grupo Escobar",
+  "description": "Catálogo oficial de Grupo Escobar: electrodomésticos, herramientas, artículos para dama, motores y cámaras de marcas líderes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
