@@ -1,6 +1,6 @@
 {
   "name": "Grupo Escobar",
-  "description": "Catálogo oficial de Grupo Escobar: electrodomésticos, herramientas, artículos para dama, motores y cámaras de marcas líderes.",
+  "description": "Catálogo oficial y directorio de 91 marcas de Grupo Escobar: electrodomésticos, herramientas, artículos para dama, motores, cámaras, redes, energía solar y audio/IT.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, X } from 'lucide-react';
-import { BRAND_MAP, formatBs, type Product } from '../data/catalog';
+import { BRAND_MAP, CONTACT_INFO, formatBs, type Product } from '../data/catalog';
 import { CategoryIcon } from './CategoryGraphic';
 
 interface ProductModalProps {
@@ -30,6 +30,9 @@ export function ProductModal({ product, onClose, onAddToCart }: ProductModalProp
   if (!product) return null;
 
   const brand = BRAND_MAP[product.brandId];
+  const whatsappUrl = `https://wa.me/${CONTACT_INFO.whatsappDigits}?text=${encodeURIComponent(
+    `Hola Grupo Escobar, quisiera consultar por ${quantity} unidad(es) de: ${product.name} (SKU: ${product.sku}) - ${formatBs(product.priceBs)} c/u.`
+  )}`;
 
   const handleAdd = () => {
     onAddToCart(product, quantity);
@@ -138,7 +141,7 @@ export function ProductModal({ product, onClose, onAddToCart }: ProductModalProp
                 <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
                   Precio unitario
                 </span>
-                <span className="font-mono-num text-2xl font-bold text-zinc-950">
+                <span className="font-mono-num text-2xl font-bold text-[#DC0A17]">
                   {formatBs(product.priceBs)}
                 </span>
               </div>
@@ -164,47 +167,66 @@ export function ProductModal({ product, onClose, onAddToCart }: ProductModalProp
               </div>
             </div>
 
-            {/* Contiguous Quantity + Add Action */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
-              <div className="inline-flex items-center justify-between border border-zinc-300 rounded-lg bg-white px-2 h-11 sm:w-36">
+            {/* Contiguous Quantity + Add + WhatsApp Actions */}
+            <div className="flex flex-col gap-2.5 pt-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div className="inline-flex items-center justify-between border border-zinc-300 rounded-lg bg-white px-2 h-11 sm:w-36">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    aria-label="Reducir cantidad"
+                    className="p-2 text-zinc-600 hover:text-zinc-950 cursor-pointer"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="font-mono-num text-sm font-semibold text-zinc-950">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => q + 1)}
+                    aria-label="Aumentar cantidad"
+                    className="p-2 text-zinc-600 hover:text-zinc-950 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  aria-label="Reducir cantidad"
-                  className="p-2 text-zinc-600 hover:text-zinc-950 cursor-pointer"
+                  onClick={handleAdd}
+                  className="flex-1 h-11 px-5 rounded-lg bg-[#DC0A17] hover:bg-[#B80813] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="font-mono-num text-sm font-semibold text-zinc-950">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  aria-label="Aumentar cantidad"
-                  className="p-2 text-zinc-600 hover:text-zinc-950 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
+                  {addedFeedback ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Agregado al pedido</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>Agregar ({formatBs(product.priceBs * quantity)})</span>
+                    </>
+                  )}
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="flex-1 h-11 px-5 rounded-lg bg-[#DC0A17] hover:bg-[#B80813] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full h-11 px-5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
               >
-                {addedFeedback ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Agregado al pedido</span>
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="w-4 h-4" />
-                    <span>Agregar ({formatBs(product.priceBs * quantity)})</span>
-                  </>
-                )}
-              </button>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="w-4 h-4 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.031-1.313-5.016-4.375-5.172-4.578-.156-.203-1.234-1.641-1.234-3.125s.781-2.219 1.063-2.516c.281-.297.609-.375.813-.375.203 0 .406 0 .578.016.188.016.438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.281.5-.141.172-.297.375-.422.5-.141.141-.281.297-.125.578.156.281.703 1.156 1.5 1.875 1.031.922 1.906 1.203 2.188 1.344.281.141.438.125.609-.063.172-.188.703-.813.891-1.094.188-.281.375-.234.625-.141.25.094 1.609.766 1.891.906.281.141.469.203.531.313.063.109.063.641-.188 1.344z" />
+                </svg>
+                <span>Consultar por WhatsApp ({CONTACT_INFO.phoneDisplay})</span>
+              </a>
             </div>
           </div>
         </div>

@@ -9,17 +9,20 @@ import {
   ShoppingBag,
   SlidersHorizontal,
 } from 'lucide-react';
+import { BrandDirectory } from './components/BrandDirectory';
 import { CartDrawer, type CartItem } from './components/CartDrawer';
 import { CategoryIcon } from './components/CategoryGraphic';
 import { Header } from './components/Header';
 import { ProductModal } from './components/ProductModal';
 import {
+  ALL_BRANDS,
   BRANDS,
   BRAND_MAP,
   CATEGORIES,
   CATEGORY_DETAILS,
   CONTACT_INFO,
   ESCOBAR_LOGO,
+  FEATURED_BRANDS,
   PRODUCTS,
   formatBs,
   type BrandId,
@@ -32,6 +35,7 @@ type SortOption = 'featured' | 'price-asc' | 'price-desc';
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<'Todos' | CategoryId>('Todos');
   const [selectedBrand, setSelectedBrand] = useState<'all' | BrandId>('all');
+  const [directoryCategory, setDirectoryCategory] = useState<'Todas' | CategoryId>('Todas');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
@@ -40,6 +44,21 @@ export default function App() {
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [copiedPhone, setCopiedPhone] = useState(false);
+
+  const matchingDirectoryBrands = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return ALL_BRANDS.filter((b) => {
+      if (selectedCategory !== 'Todos' && b.category !== selectedCategory) return false;
+      if (q) {
+        return (
+          b.name.toLowerCase().includes(q) ||
+          b.specialty.toLowerCase().includes(q) ||
+          b.category.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [selectedCategory, searchQuery]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -117,6 +136,14 @@ export default function App() {
     }
   };
 
+  const scrollToDirectoryWithCategory = (category: 'Todas' | CategoryId) => {
+    setDirectoryCategory(category);
+    const el = document.getElementById('marcas');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleCopyPhone = async () => {
     try {
       await navigator.clipboard.writeText(CONTACT_INFO.phoneDisplay);
@@ -144,7 +171,7 @@ export default function App() {
               <div className="lg:col-span-6 flex flex-col justify-between gap-8 py-2">
                 <div className="space-y-5">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#DC0A17]">
-                    Grupo Escobar · Catálogo Oficial
+                    Grupo Escobar · Venta e importación al por mayor y menor
                   </p>
                   <h1
                     className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-zinc-950 leading-[1.12]"
@@ -153,9 +180,9 @@ export default function App() {
                     Equipamiento, herramientas y tecnología con respaldo sólido
                   </h1>
                   <p className="text-base text-zinc-600 leading-relaxed max-w-xl">
-                    Encuentra electrodomésticos, herramientas profesionales, artículos
-                    para dama, motores para portón y cámaras de seguridad de nuestras 8
-                    marcas representadas.
+                    Encuentra electrodomésticos, herramientas, artículos para dama,
+                    motores, cámaras, redes, energía solar y audio/IT con respaldo de
+                    nuestras <span className="font-mono-num font-semibold text-zinc-900">{ALL_BRANDS.length}</span> marcas aliadas.
                   </p>
                 </div>
 
@@ -179,7 +206,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right 8-Brand Interactive Showcase */}
+              {/* Right 8-Brand Featured Showcase + Link to 91-Brand Directory */}
               <div className="lg:col-span-6 bg-zinc-50 border border-zinc-200 rounded-xl p-6 flex flex-col justify-between gap-5">
                 <div className="flex items-center justify-between gap-4 border-b border-zinc-200 pb-4">
                   <img
@@ -189,12 +216,12 @@ export default function App() {
                     className="h-8 w-auto object-contain"
                   />
                   <span className="text-xs font-medium text-zinc-500">
-                    8 marcas disponibles · Haz clic para filtrar
+                    Marcas destacadas · Clic para ver productos
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1">
-                  {BRANDS.map((brand) => (
+                  {FEATURED_BRANDS.map((brand) => (
                     <button
                       key={brand.id}
                       type="button"
@@ -213,21 +240,34 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+
+                <div className="pt-2 border-t border-zinc-200 flex items-center justify-between gap-3 text-xs">
+                  <span className="text-zinc-500">
+                    ¿Buscas otra marca como Dahua, TP-Link, Ubiquiti o JBL?
+                  </span>
+                  <a
+                    href="#marcas"
+                    className="font-semibold text-[#DC0A17] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <span>Ver las {ALL_BRANDS.length} marcas</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                </div>
               </div>
             </div>
 
             {/* Full-Width 4-Column Store Highlights Strip */}
             <div className="mt-8 pt-8 border-t border-zinc-200 grid grid-cols-2 lg:grid-cols-4 gap-6">
               <div>
-                <p className="text-xs text-zinc-500">Marcas representadas</p>
+                <p className="text-xs text-zinc-500">Directorio completo</p>
                 <p className="mt-1 text-base font-semibold text-zinc-950">
-                  8 marcas oficiales
+                  <span className="font-mono-num">{ALL_BRANDS.length}</span> marcas oficiales
                 </p>
               </div>
               <div>
                 <p className="text-xs text-zinc-500">Líneas de producto</p>
                 <p className="mt-1 text-base font-semibold text-zinc-950">
-                  5 categorías activas
+                  <span className="font-mono-num">{CATEGORIES.length}</span> categorías activas
                 </p>
               </div>
               <div>
@@ -237,7 +277,7 @@ export default function App() {
                 </p>
               </div>
               <div>
-                <p className="text-xs text-zinc-500">Pedidos y consultas</p>
+                <p className="text-xs text-zinc-500">Pedidos y cotizaciones</p>
                 <p className="mt-1 font-mono-num text-lg font-bold text-zinc-950">
                   {CONTACT_INFO.phoneDisplay}
                 </p>
@@ -269,7 +309,7 @@ export default function App() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar producto, SKU o marca..."
+                  placeholder="Buscar hidrolavadora, PC, TV, SKU o marca..."
                   aria-label="Buscar producto, SKU o marca"
                   className="w-full h-10 pl-9 pr-3 rounded-lg border border-zinc-300 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#DC0A17] focus:border-transparent"
                 />
@@ -324,20 +364,29 @@ export default function App() {
             ))}
           </div>
 
-          {/* 8-Brand Visual Logo Filter Row */}
-          <div id="marcas" className="mb-8 scroll-mt-24">
+          {/* Featured 8-Brand Visual Logo Filter Row */}
+          <div id="marcas-destacadas" className="mb-8">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Filtrar por marca
+                Marcas con stock inmediato ·{' '}
+                <a href="#marcas" className="text-[#DC0A17] hover:underline normal-case font-medium">
+                  Ir al directorio completo ({ALL_BRANDS.length})
+                </a>
               </span>
               {selectedBrand !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedBrand('all')}
-                  className="text-xs font-medium text-[#DC0A17] hover:underline cursor-pointer"
-                >
-                  Mostrar todas las marcas
-                </button>
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="text-zinc-600">
+                    Marca activa:{' '}
+                    <strong className="text-zinc-950">{BRAND_MAP[selectedBrand].name}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBrand('all')}
+                    className="font-medium text-[#DC0A17] hover:underline cursor-pointer"
+                  >
+                    Ver todas las marcas
+                  </button>
+                </div>
               )}
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2.5">
@@ -350,7 +399,7 @@ export default function App() {
                     : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
                 }`}
               >
-                Todas (8)
+                Todas
               </button>
               {BRANDS.map((brand) => {
                 const active = selectedBrand === brand.id;
@@ -381,27 +430,100 @@ export default function App() {
             </div>
           </div>
 
-          {/* Product Grid */}
+          {/* Product Grid or Directory-Bridged Empty State */}
           {filteredProducts.length === 0 ? (
-            <div className="bg-white border border-zinc-200 rounded-xl p-12 text-center space-y-3">
-              <p className="text-base font-semibold text-zinc-900">
-                No encontramos productos con esos filtros
-              </p>
-              <p className="text-sm text-zinc-500">
-                Prueba limpiar la búsqueda o seleccionar todas las categorías y marcas.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategory('Todos');
-                  setSelectedBrand('all');
-                  setSearchQuery('');
-                }}
-                className="mt-2 px-4 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer"
-              >
-                Restablecer filtros
-              </button>
-            </div>
+            matchingDirectoryBrands.length > 0 && selectedBrand === 'all' ? (
+              <div className="bg-white border border-zinc-200 rounded-xl p-8 sm:p-10 space-y-6">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200 pb-5">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#DC0A17]">
+                      {selectedCategory !== 'Todos' ? selectedCategory : 'Marcas bajo pedido'}
+                    </p>
+                    <h3 className="mt-1 text-lg sm:text-xl font-bold text-zinc-950">
+                      Contamos con <span className="font-mono-num">{matchingDirectoryBrands.length}</span>{' '}
+                      marcas aliadas disponibles bajo pedido
+                    </h3>
+                    <p className="mt-1 text-sm text-zinc-600">
+                      Cotiza cualquier modelo de estas marcas directamente con nuestro equipo al{' '}
+                      <span className="font-mono-num font-semibold text-zinc-900">
+                        {CONTACT_INFO.phoneDisplay}
+                      </span>
+                      .
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        scrollToDirectoryWithCategory(
+                          selectedCategory === 'Todos' ? 'Todas' : selectedCategory
+                        )
+                      }
+                      className="h-10 px-4 rounded-lg bg-[#DC0A17] hover:bg-[#B80813] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Ver en Directorio ({matchingDirectoryBrands.length})</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory('Todos');
+                        setSelectedBrand('all');
+                        setSearchQuery('');
+                      }}
+                      className="h-10 px-4 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Ver todo el catálogo
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                  {matchingDirectoryBrands.slice(0, 12).map((brand) => (
+                    <a
+                      key={brand.id}
+                      href={`https://wa.me/${CONTACT_INFO.whatsappDigits}?text=${encodeURIComponent(
+                        `Hola Grupo Escobar, quisiera cotizar equipos de la marca ${brand.name} (${brand.category}).`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Cotizar ${brand.name} por WhatsApp`}
+                      className="group bg-zinc-50 hover:bg-white border border-zinc-200 hover:border-zinc-400 rounded-lg p-3 flex flex-col items-center justify-center gap-2 min-h-[88px] transition-all"
+                    >
+                      <img
+                        src={brand.logo}
+                        alt={brand.name}
+                        referrerPolicy="no-referrer"
+                        className="max-h-9 max-w-full object-contain"
+                      />
+                      <span className="text-[11px] font-medium text-zinc-600 group-hover:text-[#DC0A17] truncate max-w-full">
+                        {brand.name}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white border border-zinc-200 rounded-xl p-12 text-center space-y-3">
+                <p className="text-base font-semibold text-zinc-900">
+                  No encontramos productos con esos filtros
+                </p>
+                <p className="text-sm text-zinc-500">
+                  Prueba limpiar la búsqueda o explorar nuestras {ALL_BRANDS.length} marcas en el directorio A–Z.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('Todos');
+                    setSelectedBrand('all');
+                    setSearchQuery('');
+                  }}
+                  className="mt-2 px-4 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  Restablecer filtros
+                </button>
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredProducts.map((product) => {
@@ -521,33 +643,45 @@ export default function App() {
           )}
         </section>
 
-        {/* SECTION 3: 5 Product Lines Directory */}
-        <section id="categorias" className="bg-white border-t border-b border-zinc-200 scroll-mt-20">
+        {/* SECTION 3: Searchable A-Z Brand Directory (91 Brands) */}
+        <BrandDirectory
+          externalCategoryFilter={directoryCategory}
+          onClearExternalCategory={() => setDirectoryCategory('Todas')}
+          onSelectFeaturedBrand={(brandId) =>
+            scrollToCatalogWithFilter({ brand: brandId, category: 'Todos' })
+          }
+        />
+
+        {/* SECTION 4: 8 Product Lines Directory */}
+        <section id="categorias" className="bg-neutral-50 border-t border-b border-zinc-200 scroll-mt-20">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-16">
             <div className="max-w-2xl mb-8">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
-                Líneas de Productos
+                Líneas de Productos y Especialidades
               </h2>
               <p className="mt-2 text-sm text-zinc-600 leading-relaxed">
-                Cada rubro reúne equipos seleccionados de nuestras marcas aliadas para
-                hogar, comercio, taller y uso personal.
+                Cada rubro reúne equipos en inventario y marcas aliadas disponibles bajo
+                pedido para hogar, comercio, redes, energía solar y uso industrial.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {CATEGORIES.map((category) => {
-                const count = PRODUCTS.filter((p) => p.category === category).length;
+                const productCount = PRODUCTS.filter((p) => p.category === category).length;
+                const brandCount = ALL_BRANDS.filter((b) => b.category === category).length;
                 return (
                   <button
                     key={category}
                     type="button"
                     onClick={() =>
-                      scrollToCatalogWithFilter({ category, brand: 'all' })
+                      productCount > 0
+                        ? scrollToCatalogWithFilter({ category, brand: 'all' })
+                        : scrollToDirectoryWithCategory(category)
                     }
-                    className="group text-left rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-white hover:border-zinc-400 p-5 flex flex-col justify-between gap-4 transition-all duration-150 cursor-pointer"
+                    className="group text-left rounded-xl border border-zinc-200 bg-white hover:border-zinc-400 p-5 flex flex-col justify-between gap-4 transition-all duration-150 cursor-pointer"
                   >
                     <div className="space-y-3">
-                      <div className="w-10 h-10 rounded-lg bg-white border border-zinc-200 flex items-center justify-center text-zinc-800 group-hover:text-[#DC0A17] transition-colors">
+                      <div className="w-10 h-10 rounded-lg bg-zinc-50 border border-zinc-200 flex items-center justify-center text-zinc-800 group-hover:text-[#DC0A17] transition-colors">
                         <CategoryIcon category={category} className="w-5 h-5" />
                       </div>
                       <div>
@@ -557,8 +691,17 @@ export default function App() {
                         </p>
                       </div>
                     </div>
-                    <span className="text-xs font-medium text-zinc-500 group-hover:text-zinc-950 inline-flex items-center gap-1">
-                      <span className="font-mono-num">{count}</span> productos
+                    <span className="text-xs font-medium text-zinc-500 group-hover:text-zinc-950 inline-flex items-center gap-1.5">
+                      {productCount > 0 ? (
+                        <>
+                          <span className="font-mono-num">{productCount}</span> productos ·{' '}
+                          <span className="font-mono-num">{brandCount}</span> marcas
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-mono-num">{brandCount}</span> marcas disponibles
+                        </>
+                      )}
                       <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </button>
@@ -569,7 +712,7 @@ export default function App() {
         </section>
       </main>
 
-      {/* SECTION 4: Contact & Footer */}
+      {/* SECTION 5: Contact & Footer */}
       <footer id="contacto" className="bg-zinc-950 text-zinc-300">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-14">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
@@ -583,8 +726,8 @@ export default function App() {
                 />
               </div>
               <p className="text-sm text-zinc-400 leading-relaxed max-w-sm">
-                Electrodomésticos, herramientas, artículos para dama, motores y cámaras
-                de seguridad con atención personalizada.
+                Venta e importación al por mayor y menor en electrodomésticos, herramientas,
+                artículos para dama, motores, cámaras, redes, energía solar y audio/IT.
               </p>
             </div>
 

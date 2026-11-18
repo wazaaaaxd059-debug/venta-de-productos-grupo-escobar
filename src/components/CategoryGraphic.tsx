@@ -1,4 +1,13 @@
-import { Camera, Cpu, Home, ShoppingBag, Wrench } from 'lucide-react';
+import {
+  Camera,
+  Cpu,
+  Headphones,
+  Home,
+  ShoppingBag,
+  SunMedium,
+  Wifi,
+  Wrench,
+} from 'lucide-react';
 import type { CategoryId } from '../data/catalog';
 
 interface CategoryGraphicProps {
@@ -18,6 +27,12 @@ export function CategoryIcon({ category, className = 'w-4 h-4' }: CategoryGraphi
       return <Cpu className={className} strokeWidth={1.75} />;
     case 'Cámaras':
       return <Camera className={className} strokeWidth={1.75} />;
+    case 'Redes':
+      return <Wifi className={className} strokeWidth={1.75} />;
+    case 'Energía Solar':
+      return <SunMedium className={className} strokeWidth={1.75} />;
+    case 'Audio / IT':
+      return <Headphones className={className} strokeWidth={1.75} />;
   }
 }
 
