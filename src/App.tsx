@@ -1,49 +1,71 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   ArrowUpRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   MessageCircle,
   Phone,
   Search,
   ShoppingBag,
-  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { BrandDirectory } from './components/BrandDirectory';
 import { CartDrawer, type CartItem } from './components/CartDrawer';
+import { CategoryDrawer } from './components/CategoryDrawer';
 import { CategoryIcon } from './components/CategoryGraphic';
 import { Header } from './components/Header';
 import { ProductModal } from './components/ProductModal';
+import { StorefrontShowcase } from './components/StorefrontShowcase';
 import {
   ALL_BRANDS,
-  BRANDS,
   BRAND_MAP,
   CATEGORIES,
   CATEGORY_DETAILS,
   CONTACT_INFO,
   ESCOBAR_LOGO,
-  FEATURED_BRANDS,
   PRODUCTS,
+  TOOL_SUBCATEGORIES,
   formatBs,
+  getProductSubcategory,
   type BrandId,
+  type BrandInfo,
   type CategoryId,
   type Product,
+  type ToolSubcategoryId,
 } from './data/catalog';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc';
+type PageView = 'catalog' | 'brands';
 
 export default function App() {
+  const [activePage, setActivePage] = useState<PageView>('catalog');
   const [selectedCategory, setSelectedCategory] = useState<'Todos' | CategoryId>('Todos');
+  const [selectedSubcategory, setSelectedSubcategory] = useState<'Todas' | ToolSubcategoryId>('Todas');
   const [selectedBrand, setSelectedBrand] = useState<'all' | BrandId>('all');
   const [directoryCategory, setDirectoryCategory] = useState<'Todas' | CategoryId>('Todas');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
+  const [categoryDrawerOpen, setCategoryDrawerOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [copiedPhone, setCopiedPhone] = useState(false);
+
+  const quickBrandsTrackRef = useRef<HTMLDivElement>(null);
+  const categoriesTrackRef = useRef<HTMLDivElement>(null);
+
+  const orderedQuickBrands = useMemo(() => {
+    const stockedIds = new Set(PRODUCTS.map((p) => p.brandId));
+    const stocked = ALL_BRANDS.filter((b) => stockedIds.has(b.id));
+    const onDemand = ALL_BRANDS.filter((b) => !stockedIds.has(b.id));
+    return [...stocked, ...onDemand];
+  }, []);
 
   const matchingDirectoryBrands = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -64,14 +86,20 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
     const list = PRODUCTS.filter((p) => {
       if (selectedCategory !== 'Todos' && p.category !== selectedCategory) return false;
+      if (selectedSubcategory !== 'Todas' && getProductSubcategory(p) !== selectedSubcategory) {
+        return false;
+      }
       if (selectedBrand !== 'all' && p.brandId !== selectedBrand) return false;
       if (q) {
         const brandName = BRAND_MAP[p.brandId].name.toLowerCase();
+        const subName = getProductSubcategory(p).toLowerCase();
         const match =
           p.name.toLowerCase().includes(q) ||
           p.summary.toLowerCase().includes(q) ||
           p.sku.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
+          subName.includes(q) ||
+          p.specs.some((s) => s.value.toLowerCase().includes(q)) ||
           brandName.includes(q);
         if (!match) return false;
       }
@@ -85,7 +113,7 @@ export default function App() {
       return [...list].sort((a, b) => b.priceBs - a.priceBs);
     }
     return [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
-  }, [selectedCategory, selectedBrand, searchQuery, sortBy]);
+  }, [selectedCategory, selectedSubcategory, selectedBrand, searchQuery, sortBy]);
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const totalBs = cart.reduce((sum, item) => sum + item.product.priceBs * item.quantity, 0);
@@ -124,24 +152,58 @@ export default function App() {
 
   const handleClearCart = () => setCart([]);
 
+  const scrollTrack = (ref: React.RefObject<HTMLDivElement | null>, dir: -1 | 1) => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 420, behavior: 'smooth' });
+  };
+
+  const scrollToElementById = (id: string) => {
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 30);
+  };
+
+  const navigateToPage = (page: PageView, anchorId?: string) => {
+    setActivePage(page);
+    if (anchorId && anchorId !== 'top') {
+      scrollToElementById(anchorId);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const scrollToCatalog = () => {
+    navigateToPage('catalog', 'catalogo');
+  };
+
   const scrollToCatalogWithFilter = (opts: {
     brand?: 'all' | BrandId;
     category?: 'Todos' | CategoryId;
+    subcategory?: 'Todas' | ToolSubcategoryId;
+    sort?: SortOption;
   }) => {
     if (opts.brand !== undefined) setSelectedBrand(opts.brand);
     if (opts.category !== undefined) setSelectedCategory(opts.category);
-    const el = document.getElementById('catalogo');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (opts.subcategory !== undefined) setSelectedSubcategory(opts.subcategory);
+    if (opts.sort !== undefined) setSortBy(opts.sort);
+    navigateToPage('catalog', 'catalogo');
   };
 
   const scrollToDirectoryWithCategory = (category: 'Todas' | CategoryId) => {
     setDirectoryCategory(category);
-    const el = document.getElementById('marcas');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    navigateToPage('brands');
+  };
+
+  const handleShowcaseBrandClick = (brand: BrandInfo) => {
+    scrollToCatalogWithFilter({
+      brand: brand.id,
+      category: 'Todos',
+      subcategory: 'Todas',
+    });
   };
 
   const handleCopyPhone = async () => {
@@ -154,153 +216,126 @@ export default function App() {
     }
   };
 
+  const hasActiveFilters =
+    selectedCategory !== 'Todos' ||
+    selectedSubcategory !== 'Todas' ||
+    selectedBrand !== 'all' ||
+    searchQuery.trim() !== '';
+
+  const resetAllFilters = () => {
+    setSelectedCategory('Todos');
+    setSelectedSubcategory('Todas');
+    setSelectedBrand('all');
+    setSearchQuery('');
+  };
+
+  const selectedBrandInfo = selectedBrand !== 'all' ? BRAND_MAP[selectedBrand] : null;
+
   return (
     <div id="top" className="min-h-screen flex flex-col bg-neutral-50 text-zinc-900">
       <Header
+        activePage={activePage}
         totalItems={totalItems}
         totalBs={totalBs}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSearchSubmit={scrollToCatalog}
+        onOpenCategories={() => setCategoryDrawerOpen(true)}
         onOpenCart={() => setCartOpen(true)}
+        onNavigatePage={navigateToPage}
       />
 
+      {/* Mobile / Tablet View Switcher (keeps sticky header compact under 15% cap) */}
+      <div className="lg:hidden bg-white border-b border-zinc-200 px-3 py-2">
+        <div className="max-w-[1200px] mx-auto grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => navigateToPage('catalog', 'top')}
+            aria-current={activePage === 'catalog' ? 'page' : undefined}
+            className={`h-9 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              activePage === 'catalog'
+                ? 'bg-zinc-950 text-white'
+                : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+            }`}
+          >
+            Catálogo
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToPage('brands')}
+            aria-current={activePage === 'brands' ? 'page' : undefined}
+            className={`h-9 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              activePage === 'brands'
+                ? 'bg-[#DC0A17] text-white'
+                : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+            }`}
+          >
+            Marcas ({ALL_BRANDS.length})
+          </button>
+        </div>
+      </div>
+
       <main className="flex-1">
-        {/* SECTION 1: Storefront Hero + 4-Column Highlights Strip */}
-        <section className="bg-white border-b border-zinc-200">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 lg:py-14">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-              {/* Left Copy Column */}
-              <div className="lg:col-span-6 flex flex-col justify-between gap-8 py-2">
-                <div className="space-y-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#DC0A17]">
-                    Grupo Escobar · Venta e importación al por mayor y menor
-                  </p>
-                  <h1
-                    className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-zinc-950 leading-[1.12]"
-                    style={{ textWrap: 'balance' }}
-                  >
-                    Equipamiento, herramientas y tecnología con respaldo sólido
-                  </h1>
-                  <p className="text-base text-zinc-600 leading-relaxed max-w-xl">
-                    Encuentra electrodomésticos, herramientas, artículos para dama,
-                    motores, cámaras, redes, energía solar y audio/IT con respaldo de
-                    nuestras <span className="font-mono-num font-semibold text-zinc-900">{ALL_BRANDS.length}</span> marcas aliadas.
-                  </p>
-                </div>
+        {activePage === 'brands' ? (
+          <BrandDirectory
+            externalCategoryFilter={directoryCategory}
+            onClearExternalCategory={() => setDirectoryCategory('Todas')}
+            onSelectFeaturedBrand={(brandId) =>
+              scrollToCatalogWithFilter({ brand: brandId, category: 'Todos', subcategory: 'Todas' })
+            }
+            onBackToCatalog={() => navigateToPage('catalog', 'top')}
+          />
+        ) : (
+          <>
+            {/* SECTION 1: Storefront Reference Layout (Hero Carousel, Benefits, Featured Strip, Brands & Metrics) */}
+            <StorefrontShowcase
+              searchQuery={searchQuery}
+              justAddedId={justAddedId}
+              onSearchChange={setSearchQuery}
+              onSearchSubmit={scrollToCatalog}
+              onOpenCategories={() => setCategoryDrawerOpen(true)}
+              onOpenBrandsPage={() => navigateToPage('brands')}
+              onExploreCatalog={(sort) =>
+                scrollToCatalogWithFilter({
+                  category: 'Todos',
+                  subcategory: 'Todas',
+                  brand: 'all',
+                  sort: sort ?? 'featured',
+                })
+              }
+              onSelectBrand={handleShowcaseBrandClick}
+              onOpenProduct={setActiveProduct}
+              onAddToCart={(product) => handleAddToCart(product, 1)}
+            />
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <a
-                    href="#catalogo"
-                    className="h-11 px-6 rounded-lg bg-[#DC0A17] hover:bg-[#B80813] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <span>Explorar catálogo</span>
-                    <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                  </a>
-                  <a
-                    href={`https://wa.me/${CONTACT_INFO.whatsappDigits}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="h-11 px-5 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-900 text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <MessageCircle className="w-4 h-4 text-[#DC0A17]" aria-hidden="true" />
-                    <span>WhatsApp {CONTACT_INFO.phoneDisplay}</span>
-                  </a>
-                </div>
-              </div>
-
-              {/* Right 8-Brand Featured Showcase + Link to 91-Brand Directory */}
-              <div className="lg:col-span-6 bg-zinc-50 border border-zinc-200 rounded-xl p-6 flex flex-col justify-between gap-5">
-                <div className="flex items-center justify-between gap-4 border-b border-zinc-200 pb-4">
-                  <img
-                    src={ESCOBAR_LOGO}
-                    alt="Grupo Escobar"
-                    referrerPolicy="no-referrer"
-                    className="h-8 w-auto object-contain"
-                  />
-                  <span className="text-xs font-medium text-zinc-500">
-                    Marcas destacadas · Clic para ver productos
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1">
-                  {FEATURED_BRANDS.map((brand) => (
-                    <button
-                      key={brand.id}
-                      type="button"
-                      onClick={() =>
-                        scrollToCatalogWithFilter({ brand: brand.id, category: 'Todos' })
-                      }
-                      title={`Ver productos ${brand.name}`}
-                      className="group bg-white border border-zinc-200 hover:border-zinc-400 rounded-lg p-3 flex items-center justify-center min-h-[76px] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC0A17]"
-                    >
-                      <img
-                        src={brand.logo}
-                        alt={brand.name}
-                        referrerPolicy="no-referrer"
-                        className="max-h-10 w-auto object-contain transition-transform duration-150 group-hover:scale-[1.03]"
-                      />
-                    </button>
-                  ))}
-                </div>
-
-                <div className="pt-2 border-t border-zinc-200 flex items-center justify-between gap-3 text-xs">
-                  <span className="text-zinc-500">
-                    ¿Buscas otra marca como Dahua, TP-Link, Ubiquiti o JBL?
-                  </span>
-                  <a
-                    href="#marcas"
-                    className="font-semibold text-[#DC0A17] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-                  >
-                    <span>Ver las {ALL_BRANDS.length} marcas</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </a>
-                </div>
-              </div>
-            </div>
-
-            {/* Full-Width 4-Column Store Highlights Strip */}
-            <div className="mt-8 pt-8 border-t border-zinc-200 grid grid-cols-2 lg:grid-cols-4 gap-6">
-              <div>
-                <p className="text-xs text-zinc-500">Directorio completo</p>
-                <p className="mt-1 text-base font-semibold text-zinc-950">
-                  <span className="font-mono-num">{ALL_BRANDS.length}</span> marcas oficiales
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-zinc-500">Líneas de producto</p>
-                <p className="mt-1 text-base font-semibold text-zinc-950">
-                  <span className="font-mono-num">{CATEGORIES.length}</span> categorías activas
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-zinc-500">Modalidad de entrega</p>
-                <p className="mt-1 text-base font-semibold text-zinc-950">
-                  Envío o retiro en tienda
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-zinc-500">Pedidos y cotizaciones</p>
-                <p className="mt-1 font-mono-num text-lg font-bold text-zinc-950">
-                  {CONTACT_INFO.phoneDisplay}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 2: Catalog & Interactive Brand/Category Filter */}
-        <section id="catalogo" className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-16">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        {/* SECTION 2: Complete Searchable & Sortable Catalog Grid */}
+        <section id="catalogo" className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 lg:py-14 scroll-mt-16">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
-                Catálogo de Productos
+                Catálogo Completo
               </h2>
               <p className="mt-1.5 text-sm text-zinc-600">
-                Mostrando <span className="font-mono-num font-semibold text-zinc-900">{filteredProducts.length}</span> de{' '}
-                <span className="font-mono-num font-semibold text-zinc-900">{PRODUCTS.length}</span> productos oficiales por categoría y marca.
+                Mostrando{' '}
+                <span className="font-mono-num font-semibold text-zinc-900">
+                  {filteredProducts.length}
+                </span>{' '}
+                de{' '}
+                <span className="font-mono-num font-semibold text-zinc-900">
+                  {PRODUCTS.length}
+                </span>{' '}
+                productos oficiales
+                {selectedSubcategory !== 'Todas' && (
+                  <>
+                    {' '}
+                    · <span className="font-semibold text-[#DC0A17]">{selectedSubcategory}</span>
+                  </>
+                )}
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="relative flex-1 sm:w-64">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="relative w-full sm:w-64">
                 <Search
                   className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
@@ -309,36 +344,67 @@ export default function App() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar hidrolavadora, PC, TV, SKU o marca..."
-                  aria-label="Buscar producto, SKU o marca"
+                  placeholder="Filtrar por nombre, código o SKU..."
+                  aria-label="Filtrar producto por nombre, código o SKU"
                   className="w-full h-10 pl-9 pr-3 rounded-lg border border-zinc-300 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#DC0A17] focus:border-transparent"
                 />
               </div>
 
-              <div className="relative shrink-0">
-                <SlidersHorizontal
-                  className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  aria-label="Ordenar productos"
-                  className="h-10 pl-9 pr-8 rounded-lg border border-zinc-300 bg-white text-sm text-zinc-800 focus:outline-none focus:ring-2 focus:ring-[#DC0A17] cursor-pointer"
+              <div
+                role="group"
+                aria-label="Ordenar productos por precio"
+                className="inline-flex flex-wrap items-center gap-1 p-1 bg-zinc-200/70 rounded-xl w-fit shrink-0"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSortBy('featured')}
+                  aria-pressed={sortBy === 'featured'}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC0A17] ${
+                    sortBy === 'featured'
+                      ? 'bg-zinc-950 text-white shadow-xs'
+                      : 'text-zinc-700 hover:text-zinc-950'
+                  }`}
                 >
-                  <option value="featured">Destacados</option>
-                  <option value="price-asc">Menor precio</option>
-                  <option value="price-desc">Mayor precio</option>
-                </select>
+                  Destacados
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortBy('price-asc')}
+                  aria-pressed={sortBy === 'price-asc'}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC0A17] ${
+                    sortBy === 'price-asc'
+                      ? 'bg-zinc-950 text-white shadow-xs'
+                      : 'text-zinc-700 hover:text-zinc-950'
+                  }`}
+                >
+                  <ArrowUpNarrowWide className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Menor a mayor</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortBy('price-desc')}
+                  aria-pressed={sortBy === 'price-desc'}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC0A17] ${
+                    sortBy === 'price-desc'
+                      ? 'bg-zinc-950 text-white shadow-xs'
+                      : 'text-zinc-700 hover:text-zinc-950'
+                  }`}
+                >
+                  <ArrowDownWideNarrow className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Mayor a menor</span>
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Category Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-zinc-200/70 rounded-xl w-fit mb-6">
+          {/* Category Filter Tabs Carousel */}
+          <div className="flex items-center gap-1.5 p-1.5 bg-zinc-200/70 rounded-xl max-w-full w-fit overflow-x-auto mb-4">
             <button
               type="button"
-              onClick={() => setSelectedCategory('Todos')}
+              onClick={() => {
+                setSelectedCategory('Todos');
+                setSelectedSubcategory('Todas');
+              }}
               className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategory === 'Todos'
                   ? 'bg-zinc-950 text-white shadow-xs'
@@ -351,7 +417,12 @@ export default function App() {
               <button
                 key={category}
                 type="button"
-                onClick={() => setSelectedCategory(category)}
+                onClick={() => {
+                  setSelectedCategory(category);
+                  if (category !== 'Herramientas') {
+                    setSelectedSubcategory('Todas');
+                  }
+                }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedCategory === category
                     ? 'bg-zinc-950 text-white shadow-xs'
@@ -364,44 +435,119 @@ export default function App() {
             ))}
           </div>
 
-          {/* Featured 8-Brand Visual Logo Filter Row */}
-          <div id="marcas-destacadas" className="mb-8">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                Marcas con stock inmediato ·{' '}
-                <a href="#marcas" className="text-[#DC0A17] hover:underline normal-case font-medium">
-                  Ir al directorio completo ({ALL_BRANDS.length})
-                </a>
-              </span>
-              {selectedBrand !== 'all' && (
-                <div className="flex items-center gap-3 text-xs">
-                  <span className="text-zinc-600">
-                    Marca activa:{' '}
-                    <strong className="text-zinc-950">{BRAND_MAP[selectedBrand].name}</strong>
-                  </span>
+          {/* Tool Subcategory Quick Bar */}
+          {(selectedCategory === 'Todos' || selectedCategory === 'Herramientas') && (
+            <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setSelectedSubcategory('Todas')}
+                className={`h-8 px-3 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  selectedSubcategory === 'Todas'
+                    ? 'border-[#DC0A17] bg-[#DC0A17] text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
+                }`}
+              >
+                Todas las líneas ({PRODUCTS.length})
+              </button>
+              {TOOL_SUBCATEGORIES.map((sub) => {
+                const active = selectedSubcategory === sub.id;
+                return (
                   <button
+                    key={sub.id}
                     type="button"
-                    onClick={() => setSelectedBrand('all')}
-                    className="font-medium text-[#DC0A17] hover:underline cursor-pointer"
+                    onClick={() => {
+                      setSelectedCategory('Herramientas');
+                      setSelectedSubcategory(active ? 'Todas' : sub.id);
+                    }}
+                    className={`h-8 px-3 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'border-[#DC0A17] bg-[#DC0A17] text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
+                    }`}
                   >
-                    Ver todas las marcas
+                    {sub.label}
                   </button>
-                </div>
+                );
+              })}
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="h-8 px-3 rounded-lg text-xs font-semibold text-[#DC0A17] hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Limpiar filtros</span>
+                </button>
               )}
             </div>
-            <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2.5">
+          )}
+
+          {/* All 91 Brands Quick Filter Carousel */}
+          <div id="marcas-destacadas" className="mb-8">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Filtro rápido por marca ({ALL_BRANDS.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('brands')}
+                  className="text-xs font-semibold text-[#DC0A17] hover:underline cursor-pointer"
+                >
+                  Ir al directorio completo ({ALL_BRANDS.length})
+                </button>
+                {selectedBrandInfo && (
+                  <span className="text-xs text-zinc-600">
+                    · Marca activa:{' '}
+                    <strong className="text-zinc-950">{selectedBrandInfo.name}</strong>{' '}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBrand('all')}
+                      className="font-semibold text-[#DC0A17] hover:underline ml-1 cursor-pointer"
+                    >
+                      (Ver todas)
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => scrollTrack(quickBrandsTrackRef, -1)}
+                  aria-label="Desplazar marcas a la izquierda"
+                  className="w-8 h-8 rounded-full border border-zinc-200 bg-white hover:border-zinc-400 text-zinc-700 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollTrack(quickBrandsTrackRef, 1)}
+                  aria-label="Desplazar marcas a la derecha"
+                  className="w-8 h-8 rounded-full border border-zinc-200 bg-white hover:border-zinc-400 text-zinc-700 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              ref={quickBrandsTrackRef}
+              className="flex items-center gap-2.5 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth"
+            >
               <button
                 type="button"
                 onClick={() => setSelectedBrand('all')}
-                className={`h-14 px-3 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`snap-start h-14 px-4 rounded-lg border text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedBrand === 'all'
                     ? 'border-zinc-950 bg-zinc-950 text-white'
                     : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
                 }`}
               >
-                Todas
+                Todas ({ALL_BRANDS.length})
               </button>
-              {BRANDS.map((brand) => {
+              {orderedQuickBrands.map((brand) => {
                 const active = selectedBrand === brand.id;
                 return (
                   <button
@@ -411,8 +557,8 @@ export default function App() {
                       setSelectedBrand((curr) => (curr === brand.id ? 'all' : brand.id))
                     }
                     aria-pressed={active}
-                    title={brand.name}
-                    className={`h-14 px-3 rounded-lg border bg-white flex items-center justify-center transition-all cursor-pointer ${
+                    title={`${brand.name} — ${brand.category}`}
+                    className={`snap-start h-14 w-28 sm:w-32 px-3 rounded-lg border bg-white flex items-center justify-center shrink-0 transition-all cursor-pointer ${
                       active
                         ? 'border-[#DC0A17] ring-2 ring-[#DC0A17]/20'
                         : 'border-zinc-200 hover:border-zinc-400'
@@ -421,8 +567,9 @@ export default function App() {
                     <img
                       src={brand.logo}
                       alt={brand.name}
+                      loading="lazy"
                       referrerPolicy="no-referrer"
-                      className="max-h-7 w-auto object-contain"
+                      className="max-h-7 max-w-full object-contain"
                     />
                   </button>
                 );
@@ -430,9 +577,67 @@ export default function App() {
             </div>
           </div>
 
-          {/* Product Grid or Directory-Bridged Empty State */}
+          {/* Product Grid, Selected On-Demand Brand Quote Card, or Directory-Bridged Empty State */}
           {filteredProducts.length === 0 ? (
-            matchingDirectoryBrands.length > 0 && selectedBrand === 'all' ? (
+            selectedBrandInfo ? (
+              <div className="bg-white border border-zinc-200 rounded-xl p-6 sm:p-10">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+                    <div className="w-36 h-24 rounded-xl border border-zinc-200 bg-white p-4 flex items-center justify-center shrink-0">
+                      <img
+                        src={selectedBrandInfo.logo}
+                        alt={selectedBrandInfo.name}
+                        referrerPolicy="no-referrer"
+                        className="max-h-14 max-w-full object-contain"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-[#DC0A17]">
+                        {selectedBrandInfo.category} · Disponible bajo pedido
+                      </p>
+                      <h3 className="text-xl font-bold text-zinc-950">{selectedBrandInfo.name}</h3>
+                      <p className="text-sm text-zinc-600 max-w-xl leading-relaxed">
+                        {selectedBrandInfo.specialty}. Cotiza disponibilidad, precios al por mayor
+                        y menor o fichas técnicas directamente por WhatsApp al{' '}
+                        <span className="font-mono-num font-semibold text-zinc-900">
+                          {CONTACT_INFO.phoneDisplay}
+                        </span>
+                        .
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <a
+                      href={`https://wa.me/${CONTACT_INFO.whatsappDigits}?text=${encodeURIComponent(
+                        `Hola Grupo Escobar, quisiera cotizar equipos y disponibilidad de la marca ${selectedBrandInfo.name} (${selectedBrandInfo.category}).`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-10 px-4 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Cotizar {selectedBrandInfo.name} por WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => scrollToDirectoryWithCategory(selectedBrandInfo.category)}
+                      className="h-10 px-4 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Ver en Directorio</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetAllFilters}
+                      className="h-10 px-4 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Ver todo el catálogo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : matchingDirectoryBrands.length > 0 ? (
               <div className="bg-white border border-zinc-200 rounded-xl p-8 sm:p-10 space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-200 pb-5">
                   <div>
@@ -440,8 +645,9 @@ export default function App() {
                       {selectedCategory !== 'Todos' ? selectedCategory : 'Marcas bajo pedido'}
                     </p>
                     <h3 className="mt-1 text-lg sm:text-xl font-bold text-zinc-950">
-                      Contamos con <span className="font-mono-num">{matchingDirectoryBrands.length}</span>{' '}
-                      marcas aliadas disponibles bajo pedido
+                      Contamos con{' '}
+                      <span className="font-mono-num">{matchingDirectoryBrands.length}</span> marcas
+                      aliadas disponibles bajo pedido
                     </h3>
                     <p className="mt-1 text-sm text-zinc-600">
                       Cotiza cualquier modelo de estas marcas directamente con nuestro equipo al{' '}
@@ -466,11 +672,7 @@ export default function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedCategory('Todos');
-                        setSelectedBrand('all');
-                        setSearchQuery('');
-                      }}
+                      onClick={resetAllFilters}
                       className="h-10 px-4 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       Ver todo el catálogo
@@ -509,15 +711,12 @@ export default function App() {
                   No encontramos productos con esos filtros
                 </p>
                 <p className="text-sm text-zinc-500">
-                  Prueba limpiar la búsqueda o explorar nuestras {ALL_BRANDS.length} marcas en el directorio A–Z.
+                  Prueba limpiar la búsqueda o explorar nuestras {ALL_BRANDS.length} marcas en el
+                  directorio A–Z.
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedCategory('Todos');
-                    setSelectedBrand('all');
-                    setSearchQuery('');
-                  }}
+                  onClick={resetAllFilters}
                   className="mt-2 px-4 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors cursor-pointer"
                 >
                   Restablecer filtros
@@ -525,7 +724,7 @@ export default function App() {
               </div>
             )
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {filteredProducts.map((product) => {
                 const brand = BRAND_MAP[product.brandId];
                 const isJustAdded = justAddedId === product.id;
@@ -539,101 +738,69 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveProduct(product)}
-                      className="relative aspect-[4/3] w-full bg-white border-b border-zinc-200 overflow-hidden p-6 flex items-center justify-center cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#DC0A17]"
+                      aria-label={`Ver detalle de ${product.name}`}
+                      className="relative aspect-[4/3] w-full bg-white border-b border-zinc-200 overflow-hidden p-2.5 sm:p-4 flex items-center justify-center cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#DC0A17]"
                     >
                       <img
                         src={product.image}
                         alt={product.name}
+                        loading="lazy"
                         referrerPolicy="no-referrer"
                         className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]"
                       />
-                      <div className="absolute top-3 left-3 bg-white/95 border border-zinc-200/90 rounded-md px-2.5 py-1.5 shadow-2xs">
+                      <div className="absolute top-2 left-2 bg-white/95 border border-zinc-200/90 rounded px-1.5 py-1 shadow-2xs">
                         <img
                           src={brand.logo}
                           alt={brand.name}
                           referrerPolicy="no-referrer"
-                          className="h-4 w-auto object-contain"
+                          className="h-3 sm:h-3.5 w-auto object-contain"
                         />
                       </div>
                     </button>
 
-                    {/* Aligned Metadata, Key Specs & Purchase Actions */}
-                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                      <div>
-                        <div className="flex items-center gap-1.5 text-xs text-zinc-500 uppercase tracking-wide">
-                          <span>{product.category}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{brand.name}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{product.stockStatus}</span>
-                        </div>
+                    {/* Compact Card Body: Title, Price + Code, Add Button */}
+                    <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5">
+                      <h3 className="text-[13px] sm:text-sm font-semibold text-zinc-950 leading-[1.3] sm:leading-snug line-clamp-2 min-h-[2.15rem] sm:min-h-[2.45rem]">
+                        <button
+                          type="button"
+                          onClick={() => setActiveProduct(product)}
+                          className="text-left hover:text-[#DC0A17] transition-colors cursor-pointer"
+                        >
+                          {product.name}
+                        </button>
+                      </h3>
 
-                        <h3 className="mt-2 text-base font-semibold text-zinc-950 leading-snug line-clamp-2">
-                          <button
-                            type="button"
-                            onClick={() => setActiveProduct(product)}
-                            className="text-left hover:text-[#DC0A17] transition-colors cursor-pointer"
-                          >
-                            {product.name}
-                          </button>
-                        </h3>
-
-                        <p className="mt-1.5 text-sm text-zinc-600 line-clamp-2 leading-relaxed">
-                          {product.summary}
-                        </p>
-
-                        <dl className="mt-3 pt-3 border-t border-zinc-100 space-y-1 text-xs">
-                          {product.specs.slice(0, 2).map((spec) => (
-                            <div key={spec.label} className="flex items-baseline justify-between gap-2">
-                              <dt className="text-zinc-500 shrink-0">{spec.label}</dt>
-                              <dd className="text-zinc-800 font-medium truncate text-right">
-                                {spec.value}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </div>
-
-                      <div className="pt-3 border-t border-zinc-100 space-y-3">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-mono-num text-lg font-bold text-zinc-950">
+                      <div className="space-y-2">
+                        <div className="flex items-baseline justify-between gap-1.5 pt-2 border-t border-zinc-100">
+                          <span className="font-mono-num text-sm sm:text-base font-bold text-zinc-950 whitespace-nowrap">
                             {formatBs(product.priceBs)}
                           </span>
-                          <span className="font-mono-num text-xs text-zinc-500">
+                          <span className="font-mono-num text-[11px] sm:text-xs text-zinc-500 truncate">
                             {product.sku}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => setActiveProduct(product)}
-                            className="h-10 px-3 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-800 transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            Ver detalle
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAddToCart(product, 1)}
-                            className={`h-10 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                              isJustAdded
-                                ? 'bg-zinc-900 text-white'
-                                : 'bg-[#DC0A17] hover:bg-[#B80813] text-white'
-                            }`}
-                          >
-                            {isJustAdded ? (
-                              <>
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Agregado</span>
-                              </>
-                            ) : (
-                              <>
-                                <ShoppingBag className="w-3.5 h-3.5" />
-                                <span>Agregar</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddToCart(product, 1)}
+                          className={`w-full h-10 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                            isJustAdded
+                              ? 'bg-zinc-900 text-white'
+                              : 'bg-[#DC0A17] hover:bg-[#B80813] text-white'
+                          }`}
+                        >
+                          {isJustAdded ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>Agregado</span>
+                            </>
+                          ) : (
+                            <>
+                              <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>Agregar</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     </div>
                   </article>
@@ -643,29 +810,44 @@ export default function App() {
           )}
         </section>
 
-        {/* SECTION 3: Searchable A-Z Brand Directory (91 Brands) */}
-        <BrandDirectory
-          externalCategoryFilter={directoryCategory}
-          onClearExternalCategory={() => setDirectoryCategory('Todas')}
-          onSelectFeaturedBrand={(brandId) =>
-            scrollToCatalogWithFilter({ brand: brandId, category: 'Todos' })
-          }
-        />
-
-        {/* SECTION 4: 8 Product Lines Directory */}
-        <section id="categorias" className="bg-neutral-50 border-t border-b border-zinc-200 scroll-mt-20">
+        {/* SECTION 3: 8 Product Lines Horizontal Carousel */}
+        <section id="categorias" className="bg-neutral-50 border-t border-b border-zinc-200 scroll-mt-16">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-16">
-            <div className="max-w-2xl mb-8">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
-                Líneas de Productos y Especialidades
-              </h2>
-              <p className="mt-2 text-sm text-zinc-600 leading-relaxed">
-                Cada rubro reúne equipos en inventario y marcas aliadas disponibles bajo
-                pedido para hogar, comercio, redes, energía solar y uso industrial.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <div className="max-w-2xl">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
+                  Líneas de Productos y Especialidades
+                </h2>
+                <p className="mt-2 text-sm text-zinc-600 leading-relaxed">
+                  Cada rubro reúne equipos en inventario y marcas aliadas disponibles bajo pedido para
+                  hogar, comercio, redes, energía solar y uso industrial.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => scrollTrack(categoriesTrackRef, -1)}
+                  aria-label="Desplazar líneas de producto a la izquierda"
+                  className="w-9 h-9 rounded-full border border-zinc-200 bg-white hover:border-zinc-400 text-zinc-700 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollTrack(categoriesTrackRef, 1)}
+                  aria-label="Desplazar líneas de producto a la derecha"
+                  className="w-9 h-9 rounded-full border border-zinc-200 bg-white hover:border-zinc-400 text-zinc-700 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div
+              ref={categoriesTrackRef}
+              className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth"
+            >
               {CATEGORIES.map((category) => {
                 const productCount = PRODUCTS.filter((p) => p.category === category).length;
                 const brandCount = ALL_BRANDS.filter((b) => b.category === category).length;
@@ -675,10 +857,14 @@ export default function App() {
                     type="button"
                     onClick={() =>
                       productCount > 0
-                        ? scrollToCatalogWithFilter({ category, brand: 'all' })
+                        ? scrollToCatalogWithFilter({
+                            category,
+                            subcategory: 'Todas',
+                            brand: 'all',
+                          })
                         : scrollToDirectoryWithCategory(category)
                     }
-                    className="group text-left rounded-xl border border-zinc-200 bg-white hover:border-zinc-400 p-5 flex flex-col justify-between gap-4 transition-all duration-150 cursor-pointer"
+                    className="group snap-start w-[245px] sm:w-[275px] shrink-0 text-left rounded-xl border border-zinc-200 bg-white hover:border-zinc-400 p-5 flex flex-col justify-between gap-4 transition-all duration-150 cursor-pointer"
                   >
                     <div className="space-y-3">
                       <div className="w-10 h-10 rounded-lg bg-zinc-50 border border-zinc-200 flex items-center justify-center text-zinc-800 group-hover:text-[#DC0A17] transition-colors">
@@ -686,7 +872,7 @@ export default function App() {
                       </div>
                       <div>
                         <h3 className="text-base font-bold text-zinc-950">{category}</h3>
-                        <p className="mt-1 text-xs text-zinc-600 leading-relaxed">
+                        <p className="mt-1 text-xs text-zinc-600 leading-relaxed line-clamp-3">
                           {CATEGORY_DETAILS[category]}
                         </p>
                       </div>
@@ -710,13 +896,15 @@ export default function App() {
             </div>
           </div>
         </section>
+          </>
+        )}
       </main>
 
-      {/* SECTION 5: Contact & Footer */}
+      {/* SECTION 5: Multi-Column Structured Dark Footer */}
       <footer id="contacto" className="bg-zinc-950 text-zinc-300">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-14">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-            <div className="md:col-span-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-4 space-y-4">
               <div className="inline-block bg-white rounded-lg px-3.5 py-2">
                 <img
                   src={ESCOBAR_LOGO}
@@ -726,39 +914,88 @@ export default function App() {
                 />
               </div>
               <p className="text-sm text-zinc-400 leading-relaxed max-w-sm">
-                Venta e importación al por mayor y menor en electrodomésticos, herramientas,
-                artículos para dama, motores, cámaras, redes, energía solar y audio/IT.
+                Venta e importación al por mayor y menor en herramientas industriales, seguridad,
+                redes, motores, energía solar y equipamiento tecnológico.
               </p>
+              <a
+                href={`https://wa.me/${CONTACT_INFO.whatsappDigits}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#DC0A17] hover:bg-[#B80813] text-white text-xs font-semibold transition-colors"
+              >
+                <span>Contáctanos · {CONTACT_INFO.phoneDisplay}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
             </div>
 
-            <div className="md:col-span-3 space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                Categorías
+            <div className="lg:col-span-2 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                Subcategorías
               </h3>
-              <ul className="space-y-2 text-sm">
-                {CATEGORIES.map((category) => (
-                  <li key={category}>
-                    <a
-                      href="#catalogo"
-                      onClick={() => setSelectedCategory(category)}
-                      className="text-zinc-300 hover:text-white transition-colors"
+              <ul className="space-y-2 text-xs">
+                {TOOL_SUBCATEGORIES.map((sub) => (
+                  <li key={sub.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        scrollToCatalogWithFilter({
+                          category: 'Herramientas',
+                          subcategory: sub.id,
+                          brand: 'all',
+                        })
+                      }
+                      className="text-zinc-400 hover:text-white transition-colors text-left cursor-pointer"
                     >
-                      {category}
-                    </a>
+                      {sub.label}
+                    </button>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="md:col-span-4 space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                Contacto y redes oficiales
+            <div className="lg:col-span-2 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                Líneas de producto
+              </h3>
+              <ul className="space-y-2 text-xs">
+                {CATEGORIES.map((category) => (
+                  <li key={category}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        scrollToCatalogWithFilter({
+                          category,
+                          subcategory: 'Todas',
+                          brand: 'all',
+                        })
+                      }
+                      className="text-zinc-400 hover:text-white transition-colors text-left cursor-pointer"
+                    >
+                      {category}
+                    </button>
+                  </li>
+                ))}
+                <li className="pt-1 border-t border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => navigateToPage('brands')}
+                    className="text-[#DC0A17] hover:text-white font-semibold transition-colors text-left cursor-pointer"
+                  >
+                    Directorio de Marcas ({ALL_BRANDS.length})
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div className="lg:col-span-4 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                Atención y canales oficiales
               </h3>
               <ul className="space-y-2.5 text-sm">
                 <li className="flex items-center justify-between gap-3 py-1.5 border-b border-zinc-800">
                   <span className="text-zinc-400 inline-flex items-center gap-2">
                     <Phone className="w-4 h-4 text-[#DC0A17]" aria-hidden="true" />
-                    Número
+                    WhatsApp / Pedidos
                   </span>
                   <div className="flex items-center gap-2">
                     <a
@@ -782,6 +1019,10 @@ export default function App() {
                       )}
                     </button>
                   </div>
+                </li>
+                <li className="flex items-center justify-between gap-3 py-1.5 border-b border-zinc-800">
+                  <span className="text-zinc-400">Modalidad</span>
+                  <span className="text-white font-medium">Mayor y menor · Envío o retiro</span>
                 </li>
                 <li className="flex items-center justify-between gap-3 py-1.5 border-b border-zinc-800">
                   <span className="text-zinc-400">Facebook</span>
@@ -813,10 +1054,51 @@ export default function App() {
 
           <div className="mt-10 pt-6 border-t border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
             <p>© 2026 Grupo Escobar — Creatividad & Solidez.</p>
-            <p>Atención directa · {CONTACT_INFO.phoneDisplay}</p>
+            <p>
+              {PRODUCTS.length} productos en catálogo · {ALL_BRANDS.length} marcas aliadas
+            </p>
           </div>
         </div>
       </footer>
+
+      {/* Floating Direct WhatsApp Action — Bottom Left Corner */}
+      <a
+        href={`https://wa.me/${CONTACT_INFO.whatsappDigits}?text=${encodeURIComponent(
+          'Hola Grupo Escobar, quisiera consultar por productos y precios del catálogo.'
+        )}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Consultar por WhatsApp (${CONTACT_INFO.phoneDisplay})`}
+        title={`WhatsApp ${CONTACT_INFO.phoneDisplay}`}
+        className="fixed bottom-5 left-5 z-40 h-12 px-4 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white shadow-lg flex items-center gap-2 transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          className="w-5 h-5 shrink-0"
+          aria-hidden="true"
+        >
+          <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.031-1.313-5.016-4.375-5.172-4.578-.156-.203-1.234-1.641-1.234-3.125s.781-2.219 1.063-2.516c.281-.297.609-.375.813-.375.203 0 .406 0 .578.016.188.016.438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.281.5-.141.172-.297.375-.422.5-.141.141-.281.297-.125.578.156.281.703 1.156 1.5 1.875 1.031.922 1.906 1.203 2.188 1.344.281.141.438.125.609-.063.172-.188.703-.813.891-1.094.188-.281.375-.234.625-.141.25.094 1.609.766 1.891.906.281.141.469.203.531.313.063.109.063.641-.188 1.344z" />
+        </svg>
+        <span className="hidden sm:inline text-xs font-semibold whitespace-nowrap">
+          WhatsApp
+        </span>
+      </a>
+
+      <CategoryDrawer
+        open={categoryDrawerOpen}
+        onClose={() => setCategoryDrawerOpen(false)}
+        onSelectCategoryAll={(category) =>
+          scrollToCatalogWithFilter({ category, subcategory: 'Todas', brand: 'all' })
+        }
+        onSelectToolSubcategory={(subcategory) =>
+          scrollToCatalogWithFilter({ category: 'Herramientas', subcategory, brand: 'all' })
+        }
+        onSelectDirectoryCategory={(category) => scrollToDirectoryWithCategory(category)}
+        onSelectCatalogBrand={(brandId) =>
+          scrollToCatalogWithFilter({ brand: brandId, category: 'Todos', subcategory: 'Todas' })
+        }
+      />
 
       <ProductModal
         product={activeProduct}

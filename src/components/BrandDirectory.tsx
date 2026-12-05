@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, MessageCircle, Search } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, MessageCircle, Search } from 'lucide-react';
 import {
   ALL_BRANDS,
   CATEGORIES,
@@ -14,6 +14,7 @@ interface BrandDirectoryProps {
   externalCategoryFilter?: 'Todas' | CategoryId;
   onClearExternalCategory?: () => void;
   onSelectFeaturedBrand: (brandId: BrandId) => void;
+  onBackToCatalog: () => void;
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -22,6 +23,7 @@ export function BrandDirectory({
   externalCategoryFilter = 'Todas',
   onClearExternalCategory,
   onSelectFeaturedBrand,
+  onBackToCatalog,
 }: BrandDirectoryProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'Todas' | CategoryId>('Todas');
@@ -77,17 +79,28 @@ export function BrandDirectory({
   return (
     <section
       id="marcas"
-      className="bg-white border-t border-zinc-200 scroll-mt-16"
+      className="bg-white border-t border-zinc-200 min-h-[70vh] scroll-mt-16"
     >
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 lg:py-16">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <div className="mb-5">
+          <button
+            type="button"
+            onClick={onBackToCatalog}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 hover:border-zinc-300 text-xs sm:text-sm font-semibold text-zinc-800 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#DC0A17]" aria-hidden="true" />
+            <span>Volver al catálogo de productos</span>
+          </button>
+        </div>
+
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#DC0A17]">
               Alianzas comerciales
             </p>
-            <h2 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
+            <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-zinc-950">
               Directorio Oficial de Marcas (A–Z)
-            </h2>
+            </h1>
             <p className="mt-1.5 text-sm text-zinc-600">
               Mostrando{' '}
               <span className="font-mono-num font-semibold text-zinc-900">
@@ -190,7 +203,7 @@ export function BrandDirectory({
           })}
         </div>
 
-        {/* Brand Cards Grid */}
+        {/* Brand Cards Grid — Strictly 2 Columns */}
         {filteredBrands.length === 0 ? (
           <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-10 text-center space-y-3">
             <p className="text-base font-semibold text-zinc-900">
@@ -211,7 +224,7 @@ export function BrandDirectory({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-5">
             {filteredBrands.map((brand) => {
               const productCount = PRODUCTS.filter((p) => p.brandId === brand.id).length;
               const whatsappUrl = `https://wa.me/${CONTACT_INFO.whatsappDigits}?text=${encodeURIComponent(
@@ -223,29 +236,31 @@ export function BrandDirectory({
                   key={brand.id}
                   className="bg-white border border-zinc-200 rounded-xl overflow-hidden flex flex-col transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm"
                 >
-                  <div className="h-24 bg-white border-b border-zinc-100 px-5 py-3 flex items-center justify-center">
+                  <div className="h-16 sm:h-24 bg-white border-b border-zinc-100 px-3 sm:px-6 py-2.5 sm:py-4 flex items-center justify-center">
                     <img
                       src={brand.logo}
                       alt={brand.name}
                       loading="lazy"
                       referrerPolicy="no-referrer"
-                      className="max-h-14 max-w-full object-contain"
+                      className="max-h-10 sm:max-h-14 max-w-full object-contain"
                     />
                   </div>
 
-                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                  <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between gap-2.5 sm:gap-3">
                     <div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 uppercase tracking-wide">
+                      <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-xs text-zinc-500 uppercase tracking-wide">
                         <span className="truncate">{brand.category}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="shrink-0">
+                        <span aria-hidden="true" className="hidden sm:inline">
+                          ·
+                        </span>
+                        <span className="shrink-0 hidden sm:inline">
                           {productCount > 0 ? `${productCount} en catálogo` : 'Bajo pedido'}
                         </span>
                       </div>
-                      <h3 className="mt-1 text-sm font-bold text-zinc-950 truncate">
+                      <h2 className="mt-1 text-xs sm:text-base font-bold text-zinc-950 truncate">
                         {brand.name}
-                      </h3>
-                      <p className="mt-1 text-xs text-zinc-600 line-clamp-2 leading-relaxed">
+                      </h2>
+                      <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-zinc-600 line-clamp-2 leading-relaxed">
                         {brand.specialty}
                       </p>
                     </div>
@@ -254,19 +269,19 @@ export function BrandDirectory({
                       <button
                         type="button"
                         onClick={() => onSelectFeaturedBrand(brand.id)}
-                        className="h-9 px-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                        className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <span>Ver productos</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       </button>
                     ) : (
                       <a
                         href={whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="h-9 px-3 rounded-lg border border-zinc-300 bg-white hover:border-[#DC0A17] hover:text-[#DC0A17] text-zinc-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                        className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-lg border border-zinc-300 bg-white hover:border-[#DC0A17] hover:text-[#DC0A17] text-zinc-800 text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                        <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>Cotizar marca</span>
                       </a>
                     )}
